@@ -1,0 +1,33 @@
+name: build-nbdaemon
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Caller correlation tag'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build dylib (iphoneos arm64e)
+        run: |
+          echo "TAG=${{ inputs.tag }}"
+          xcrun -sdk iphoneos clang -arch arm64e -shared -o nb_daemon_v2.dylib src/nb_daemon_v2r.c -framework Foundation
+          file nb_daemon_v2.dylib
+          ls -la nb_daemon_v2.dylib
+      - name: Sign (ldid)
+        run: |
+          brew install ldid
+          ldid -S nb_daemon_v2.dylib
+          echo "signature:"; ldid -e nb_daemon_v2.dylib 2>/dev/null | head -5 || true
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nb_daemon_v2_dylib
+          path: nb_daemon_v2.dylib
